@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ahead: Goal Timer</title>
+<meta name="claude:search" content="A study and career goal tracker with a focus timer. You state what you want to become, Claude builds a topic roadmap and a day-by-day or week-by-week schedule that fits the time you have, and you track daily hours with a main cumulative timer and a daily timer. It also keeps typed or image notes with AI summaries and a revision sheet, like a pomodoro app crossed with a study planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach's stopwatch, focused and blunt, nothing decorative.
+   IDEA: a track coach's clipboard: a big stopwatch up top, the training sheet under it.
+   PICTURE: the live timer itself, huge deep-teal digits in a lavender field with a 14-day bar log.
+   COLOUR and TYPE: pastel set: lavender timer field, mint for progress and done, peach for highlights, deep teal ink; Archivo for digits and titles, Inter for text.
+   LAYOUT: sticky tab row, timer field full width, then the day's sheet in one column; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8ff,#142026);--ink:light-dark(#1f3a44,#e8f3f5);--mute:light-dark(#5a6f76,#9db2b8);--line:light-dark(#ebe5f5,#2a3c42);--card:light-dark(#fff,#1b2a30);--lav:#d9cffd;--lavink:#1f3a44;--mint:#b6ebd3;--peach:#ffd3c2;--pink:#fbc9dc;--red:light-dark(#9b7fe6,#c4b4ff);--red2:#7a5fd0;--yel:#b6ebd3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(24px,3.4vw,34px)}h3{font-size:19px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,textarea,select{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-weight:600;margin:16px 0 6px}.hint{color:var(--mute);font-size:14px;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+.muted{color:var(--mute)}.small{font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}[hidden]{display:none!important}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;min-height:60px}
+.brand{font:800 22px Archivo,sans-serif;letter-spacing:-.02em}.brand b{color:var(--red)}
+nav{display:flex;gap:4px;overflow-x:auto;margin-left:auto}
+nav a{flex:none;padding:10px 14px;border-radius:8px;color:var(--mute);text-decoration:none;font-weight:600}
+nav a[aria-current]{color:var(--ink);background:var(--line)}
+</style>
+<header><div class="wrap"><div class="brand">Ahead<b>.</b></div>
+<nav><a href="#today">Today</a><a href="#roadmap">Roadmap</a><a href="#notes">Notes</a><a href="#goal">Goal</a></nav></div></header>
+
+<style>
+.field{background:linear-gradient(135deg,var(--lav),var(--pink));color:var(--lavink)}
+.field .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);padding-block:clamp(24px,4vw,48px)}
+.big{font:800 clamp(52px,10vw,104px)/1 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbl{font-size:14px;opacity:.8;font-weight:600}
+.daybox{background:rgba(255,255,255,.55);border-radius:16px;padding:18px}
+.mid{font:800 clamp(38px,6vw,56px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.field button{border-color:var(--lavink);color:var(--lavink)}.field button.pri{background:var(--lavink);color:#fff}
+.meter{height:8px;background:rgba(31,58,68,.12);border-radius:4px;margin:12px 0;overflow:hidden}.meter i{display:block;height:100%;background:#6fcf9f;width:0}
+.bars{display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:18px}
+.bars div{flex:1;background:rgba(31,58,68,.22);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.bars div.t{background:#6fcf9f}
+.stats{display:flex;gap:26px;flex-wrap:wrap;margin-top:14px}.stats b{display:block;font:700 22px Archivo,sans-serif}
+@media(max-width:700px){.field .wrap{grid-template-columns:1fr}}
+</style>
+<section id="v-today" class="view">
+<div class="field"><div class="wrap">
+ <div>
+  <div class="lbl" id="totlbl">Main timer · all hard work recorded</div>
+  <div class="big" id="total">0:00:00</div>
+  <div class="row" style="margin-top:10px" id="rsrow"><button id="rsbtn" style="min-height:36px;padding:0 14px;font-size:14px">Reset main timer</button></div>
+  <div class="row" style="margin-top:10px" id="rsask" hidden><span class="lbl" style="opacity:1">Start the main timer from zero? Your daily log and streaks stay.</span><button class="pri" id="rsyes" style="min-height:36px">Yes, reset</button><button id="rsno" style="min-height:36px">Cancel</button></div>
+  <div class="stats"><div><b id="st-days">0</b><span class="lbl">days worked since start</span></div><div><b id="st-streak">0</b><span class="lbl">day streak</span></div><div><b id="st-avg">0h</b><span class="lbl">avg per worked day</span></div></div>
+  <div class="bars" id="bars" aria-label="Last 14 days"></div>
+  <div class="lbl" style="margin-top:6px">Last 14 days · today in green</div>
+ </div>
+ <div class="daybox">
+  <div class="lbl" id="today-lbl">Today</div>
+  <div class="lbl" id="cdlbl">Daily timer · set minutes, it counts down</div>
+  <div class="mid" id="daytime">0:00</div>
+  <div class="meter"><i id="daymeter"></i></div>
+  <div id="setrow" class="row" style="margin-top:10px"><input id="addmin" type="number" min="1" max="600" placeholder="Minutes" aria-label="Minutes" style="width:120px;color:var(--lavink);background:#fff"><button class="pri" id="setbtn">Start</button></div>
+  <div id="runrow" class="row" hidden style="margin-top:10px"><button class="pri" id="startbtn">Pause</button><button id="resetbtn">Reset</button></div>
+  <div class="lbl" id="daytarget" style="margin-top:12px">Worked today: 0:00:00</div>
+ </div>
+</div></div>
+<style>
+.task{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}.task input{width:24px;min-height:24px;height:24px;accent-color:var(--red2);flex:none;margin-top:2px}
+.task.done span{text-decoration:line-through;color:var(--mute)}
+</style>
+<div class="wrap" style="padding-block:28px 60px">
+ <h2 id="today-title">Today's work</h2><p class="muted" id="today-focus"></p>
+ <div class="card" id="tasks"></div>
+ <style>
+ .stk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .stk b{display:block;font:800 clamp(28px,5vw,40px)/1.1 Archivo,sans-serif}
+ .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:16px;max-width:420px}
+ .cal i{aspect-ratio:1;border-radius:6px;background:var(--line);display:grid;place-items:center;font-size:12px;font-style:normal;color:var(--mute)}
+ .cal i.on{background:var(--mint);color:#1f3a44;font-weight:600}.cal i.part{background:color-mix(in srgb,var(--mint) 40%,var(--line))}
+ .cal i.now{outline:2px solid var(--red);outline-offset:1px}.cal i.fut{opacity:.35}
+ .miles{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.miles span{padding:4px 12px;border-radius:20px;font-size:13px;font-weight:600;background:var(--line);color:var(--mute)}
+ .miles span.got{background:var(--peach);color:#1f3a44}
+ </style>
+ <h3 style="margin-top:28px">Streaks</h3>
+ <div class="card">
+  <div class="stk"><div><b id="sk-cur">0</b><span class="muted small">current streak</span></div><div><b id="sk-best">0</b><span class="muted small">best streak</span></div><div><b id="sk-tot">0</b><span class="muted small">streak days ever</span></div></div>
+  <p class="small" id="sk-msg" style="margin:14px 0 0"></p>
+  <div class="cal" id="sk-cal" aria-label="Last 5 weeks"></div>
+  <div class="miles" id="sk-miles"></div>
+  <p class="muted small" style="margin:12px 0 0">A day counts toward your streak once you work 25 minutes or more. Light green days had some work, but under 25 minutes.</p>
+ </div>
+ <h3 style="margin-top:28px">Daily log</h3>
+ <div class="card" id="log"></div>
+</div>
+</section>
+
+<style>
+.topic{border-top:1px solid var(--line);padding:16px 0}.topic:first-child{border:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:20px;background:var(--mint);color:#1f3a44;margin-right:6px}
+.tag.edge{background:var(--peach);color:#1f3a44}
+.blk{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.blk.now{background:linear-gradient(90deg,color-mix(in srgb,var(--lav) 45%,transparent),transparent);margin:0 -20px;padding-inline:20px}
+.blk b{font-family:Archivo,sans-serif}
+.prep{margin-top:12px;padding:16px;border-left:4px solid var(--lav);background:var(--bg);border-radius:0 10px 10px 0}
+.prep ul{padding-left:20px;margin:6px 0}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:600px){.blk{grid-template-columns:1fr;gap:4px}}
+</style>
+<section id="v-roadmap" class="view" hidden><div class="wrap" style="padding-block:32px 60px">
+ <div id="road"></div>
+</div></section>
+
+<style>
+.nimgs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.nimgs img{height:110px;max-width:100%;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+.sum{background:color-mix(in srgb,var(--mint) 35%,var(--card));border-radius:10px;padding:12px 14px;margin-top:10px}
+.sum ul{margin:4px 0;padding-left:20px}
+</style>
+<section id="v-notes" class="view" hidden><div class="wrap" style="padding-block:32px 60px">
+ <h2>Notes</h2>
+ <div class="card">
+  <label for="n-title">Title</label><input id="n-title" placeholder="e.g. Binary search edge cases">
+  <label for="n-topic">Topic <span class="hint">(optional)</span></label><select id="n-topic"><option value="">No topic</option></select>
+  <label for="n-text">Note</label><textarea id="n-text" placeholder="Type what you learned, in your own words."></textarea>
+  <label for="n-img">Images <span class="hint">(photos of handwritten notes, slides, whiteboards)</span></label><input id="n-img" type="file" accept="image/*" multiple>
+  <div class="nimgs" id="n-prev"></div>
+  <div class="row" style="margin-top:12px"><button class="pri" id="n-save">Save note</button><span class="muted small" id="n-msg"></span></div>
+ </div>
+ <div class="row" style="justify-content:space-between;margin-top:28px"><h3 style="margin:0">Go-to revision sheet</h3><button id="sheetbtn">Build from all notes</button></div>
+ <div class="card" id="sheet"><div class="muted">Save a few notes, then build a one-page sheet of what matters most from all of them.</div></div>
+ <h3 style="margin-top:28px">All notes</h3>
+ <input id="n-search" placeholder="Search notes" style="margin-bottom:6px">
+ <div id="notes"></div>
+</div></section>
+
+<section id="v-goal" class="view" hidden><div class="wrap" style="padding-block:32px 60px;max-width:720px">
+ <h2>What do you want to become?</h2>
+ <p class="muted">Be specific. "Machine learning engineer at a product company" gets a sharper plan than "something in AI".</p>
+ <form id="gform" class="card">
+  <label for="g-goal">Goal</label><input id="g-goal" required placeholder="e.g. Land a junior data analyst job">
+  <label for="g-level">Where are you now?</label><textarea id="g-level" style="min-height:80px" placeholder="e.g. Final-year BBA student, know Excel well, basic SQL, no Python"></textarea>
+  <label>Do you have a deadline?</label>
+  <div class="row"><label class="row" style="margin:0;font-weight:500"><input type="radio" name="dl" value="no" checked style="width:20px;min-height:20px"> No rush</label>
+  <label class="row" style="margin:0;font-weight:500"><input type="radio" name="dl" value="yes" style="width:20px;min-height:20px"> Yes, time is short</label></div>
+  <div id="dl-box" hidden><label for="g-days">How many days are you left with?</label><input id="g-days" type="number" min="1" max="730" placeholder="e.g. 21"></div>
+  <label for="g-hours">Hours you can really give per day</label><input id="g-hours" type="number" min="0.5" max="14" step="0.5" value="3">
+  <label for="g-topics">Topics you already know you must cover <span class="hint">(optional, one per line; these get included and prepared too)</span></label>
+  <textarea id="g-topics" placeholder="e.g.&#10;SQL joins and window functions&#10;Power BI&#10;Statistics for A/B tests"></textarea>
+  <div class="row" style="margin-top:18px"><button class="pri" id="g-go" type="submit">Build my roadmap</button><span class="muted small" id="g-msg"></span></div>
+ </form>
+ <p class="muted small">The roadmap is written by Claude. Treat it as a strong first draft: check it against real job posts or syllabi for your goal.</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dayDiff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
+const hrs=s=>(s/3600).toFixed(s<36000?1:0)+'h';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+const S={profile:null,days:{},notes:[],topics:{},sheet:null,meta:null};
+let col=null,assets=null,sample=null,imgOK=false;
+
+/* storage: per-person private db, localStorage fallback */
+const store={
+ async put(k,v){if(col){try{await col.doc(k).set(v);return}catch(e){console.warn(e)}}try{localStorage.setItem('ahead:'+k,JSON.stringify(v))}catch(e){}},
+ async del(k){if(col){try{await col.doc(k).delete();return}catch(e){}}try{localStorage.removeItem('ahead:'+k)}catch(e){}}
+};
+function absorb(k,v){
+ if(k==='profile')S.profile=v;else if(k==='sheet')S.sheet=v;else if(k==='meta')S.meta=v;
+ else if(k.startsWith('d-'))S.days[k.slice(2)]=v;
+ else if(k.startsWith('n-')){S.notes=S.notes.filter(n=>n.id!==v.id);S.notes.push(v)}
+ else if(k.startsWith('t-'))S.topics[k.slice(2)]=v;
+}
+function loadLocal(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('ahead:'))absorb(k.slice(6),JSON.parse(localStorage.getItem(k)))}}catch(e){}}
+
+/* ---------- timers ---------- */
+const dayRec=d=>S.days[d]||{date:d,secs:0,run:null};
+const live=r=>r.secs+(r.run?(Date.now()-r.run)/1000:0);
+function targetSecs(){const h=S.profile?.hours;return h?h*3600:0}
+/* countdown: cdLen seconds set by the user, cdBase = worked secs when it started */
+const remain=r=>r.cdLen?r.cdLen-(live(r)-r.cdBase):0;
+let actx=null;
+function beep(){try{if(!actx)return;[0,.35,.7].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.2,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.3);o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.3)})}catch(e){}}
+async function save(d,r){S.days[d]=r;tick();renderLog();await store.put('d-'+d,r)}
+async function stopOthers(d){for(const [k,o] of Object.entries(S.days))if(k!==d&&o.run){const c={...o,secs:Math.min(live(o),o.cdLen?o.cdBase+o.cdLen:Infinity),run:null,cdLen:0};S.days[k]=c;store.put('d-'+k,c)}}
+async function startCd(){
+ const m=parseFloat($('#addmin').value);if(!(m>0&&m<=600)){$('#addmin').focus();return}
+ try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+ const d=today();await stopOthers(d);const r={...dayRec(d)};r.secs=live(r);r.cdLen=Math.round(m*60);r.cdBase=r.secs;r.run=Date.now();
+ $('#addmin').value='';await save(d,r);
+}
+async function toggle(){
+ const d=today(),r={...dayRec(d)};
+ if(r.run){r.secs=live(r);r.run=null}else{try{actx&&actx.resume()}catch(e){}r.run=Date.now()}
+ await save(d,r);
+}
+async function resetCd(){const d=today(),r={...dayRec(d)};r.secs=live(r);r.run=null;r.cdLen=0;r.cdBase=0;await save(d,r);renderLog()}
+async function finishCd(d,r){const c={...r,secs:r.cdBase+r.cdLen,run:null,cdLen:0,cdBase:0};beep();$('#cdlbl').textContent='Time is up. Well done. Set the next block.';await save(d,c);renderLog()}
+const mmss=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600);return (h?h+':'+pad(Math.floor(s%3600/60)):Math.floor(s/60))+':'+pad(s%60)};
+function tick(){
+ const d=today(),r=dayRec(d),t=targetSecs();
+ if(r.run&&r.cdLen&&remain(r)<=0){finishCd(d,r);return}
+ const cur=live(r),act=!!r.cdLen,rem=remain(r);
+ let tot=0;for(const k of Object.keys(S.days))tot+=sinceReset(k);
+ $('#total').textContent=fmt(tot);
+ $('#daytime').textContent=act?mmss(rem):'0:00';
+ $('#setrow').hidden=act;$('#runrow').hidden=!act;
+ $('#startbtn').textContent=r.run?'Pause':'Resume';
+ if(act)$('#cdlbl').textContent=r.run?'Daily timer · counting down':'Daily timer · paused';
+ else if(!/Time is up/.test($('#cdlbl').textContent))$('#cdlbl').textContent='Daily timer · set minutes, it counts down';
+ $('#daymeter').style.width=act?Math.min(100,(1-rem/r.cdLen)*100)+'%':'0';
+ $('#daytarget').textContent=`Worked today: ${fmt(cur)}`+(t?` · target ${hrs(t)}${cur>=t?', hit':''}`:'');
+ document.title=r.run&&act?mmss(rem)+' left · Ahead':'Ahead: Goal Timer';
+}
+const STREAK=25*60,MILES=[3,7,14,30,60,100,200,365];
+const counts=d=>live(dayRec(d))>=STREAK;
+function sinceReset(k){const m=S.meta;if(!m)return live(S.days[k]);if(k<m.date)return 0;if(k===m.date)return Math.max(0,live(S.days[k])-m.off);return live(S.days[k])}
+function streaks(){
+ let cur=0,c=new Date();const todayOn=counts(ds(c));if(!todayOn)c.setDate(c.getDate()-1);
+ while(counts(ds(c))){cur++;c.setDate(c.getDate()-1)}
+ const on=Object.keys(S.days).filter(counts).sort();let best=0,run=0,prev=null;
+ for(const k of on){run=prev&&dayDiff(prev,k)===1?run+1:1;best=Math.max(best,run);prev=k}
+ return {cur,best:Math.max(best,cur),total:on.length,todayOn};
+}
+function renderStreaks(){
+ const st=streaks(),tl=live(dayRec(today()));
+ $('#sk-cur').textContent=st.cur+(st.cur===1?' day':' days');$('#sk-best').textContent=st.best;$('#sk-tot').textContent=st.total;
+ $('#sk-msg').textContent=st.todayOn?`Today counts. Your streak is safe until midnight tomorrow.`:st.cur?`Work ${Math.ceil((STREAK-tl)/60)} more minutes today to keep your ${st.cur}-day streak alive.`:`Work ${Math.ceil((STREAK-tl)/60)} minutes today to start a streak.`;
+ const now=new Date(),start=new Date(now);start.setDate(now.getDate()-now.getDay()-28);
+ let h='';for(let i=0;i<35;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ds(d),v=live(dayRec(k)),f=k>today();
+  h+=`<i class="${f?'fut':v>=STREAK?'on':v>0?'part':''} ${k===today()?'now':''}" title="${k}: ${fmt(v)}">${d.getDate()}</i>`}
+ $('#sk-cal').innerHTML=h;
+ $('#sk-miles').innerHTML=MILES.map(m=>`<span class="${st.best>=m?'got':''}">${m} days</span>`).join('');
+ return st;
+}
+function renderStats(){
+ const ks=Object.keys(S.days).filter(k=>sinceReset(k)>=60);
+ $('#st-days').textContent=ks.length;
+ let tot=ks.reduce((a,k)=>a+sinceReset(k),0);$('#st-avg').textContent=ks.length?hrs(tot/ks.length):'0h';
+ const st=renderStreaks();$('#st-streak').textContent=st.cur;
+ $('#totlbl').textContent=S.meta?`Main timer · since ${parseD(S.meta.date).toDateString()}`:'Main timer · all hard work recorded';
+ const arr=[];for(let i=13;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);arr.push(ds(x))}
+ const mx=Math.max(targetSecs(),...arr.map(a=>live(dayRec(a))),1);
+ $('#bars').innerHTML=arr.map((a,i)=>`<div class="${i===13?'t':''}" style="height:${live(dayRec(a))/mx*100}%" title="${a}: ${fmt(live(dayRec(a)))}"></div>`).join('');
+}
+function renderLog(){
+ const ks=Object.keys(S.days).filter(k=>live(S.days[k])>0).sort().reverse().slice(0,30),t=targetSecs();
+ $('#log').innerHTML=ks.length?`<table style="width:100%;border-collapse:collapse">${ks.map(k=>{const s=live(S.days[k]);return `<tr style="border-bottom:1px solid var(--line)"><td style="padding:8px 0">${esc(parseD(k).toDateString())}</td><td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${fmt(s)}</td><td style="text-align:right;width:90px" class="muted small">${t?Math.round(s/t*100)+'%':''}</td></tr>`}).join('')}</table>`:'<div class="muted">No time logged yet. Press Start when you sit down to work.</div>';
+ renderStats();
+}
+
+/* ---------- plan ---------- */
+function blockIdx(){const p=S.profile?.plan;if(!p)return -1;const n=dayDiff(p.start,today());const i=Math.floor(n/(p.unit==='week'?7:1));return Math.min(Math.max(i,0),p.blocks.length-1)}
+function renderToday(){
+ $('#today-lbl').textContent='Today · '+new Date().toDateString();
+ const p=S.profile?.plan;
+ if(!p){$('#today-title').textContent="Today's work";$('#today-focus').textContent='';$('#tasks').innerHTML='<div class="empty">No plan yet. <a href="#goal">Tell me your goal</a> and I will build the schedule. The timers already work without one.</div>';return}
+ const i=blockIdx(),b=p.blocks[i],done=S.profile.done||{};
+ const over=dayDiff(p.start,today())>=(p.unit==='week'?7:1)*p.blocks.length;
+ $('#today-title').textContent=`${b.label}: ${b.focus}`;
+ $('#today-focus').textContent=(p.unit==='week'?'This week':'Today')+` · about ${Math.round((b.minutes||0)/60*10)/10}h`+(over?' · your planned timeline has ended, so this is the last block. Rebuild the plan from the Goal tab.':'');
+ $('#tasks').innerHTML=b.tasks.map((t,j)=>{const id=i+'-'+j;return `<label class="task ${done[id]?'done':''}" style="margin:0;font-weight:400"><input type="checkbox" data-t="${id}" ${done[id]?'checked':''}><span>${esc(t)}</span></label>`}).join('');
+}
+async function setDone(id,v){const p={...S.profile,done:{...(S.profile.done||{})}};if(v)p.done[id]=1;else delete p.done[id];S.profile=p;renderToday();renderRoad();await store.put('profile',p)}
+
+function renderRoad(){
+ const P=S.profile,p=P?.plan;
+ if(!p){$('#road').innerHTML='<h2>Roadmap</h2><div class="empty">No roadmap yet. <a href="#goal">Set your goal</a>.</div>';return}
+ const ci=blockIdx(),done=P.done||{};
+ const total=p.blocks.reduce((a,b)=>a+b.tasks.length,0),dn=Object.keys(done).length;
+ $('#road').innerHTML=`<h2>${esc(p.title||P.goal)}</h2>
+ <p class="muted">${dn} of ${total} tasks done · ${p.blocks.length} ${p.unit}s from ${esc(parseD(p.start).toDateString())}</p>
+ <div class="card" style="border-left:4px solid var(--peach)"><h3>Straight talk on your timeline</h3><p style="margin:0">${esc(p.reality)}</p></div>
+ <div class="card"><h3>What puts you ahead of your peers</h3><ul style="margin:0;padding-left:20px">${(p.edge||[]).map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>
+ <div class="card"><h3>Topics to cover</h3>${(p.topics||[]).map((t,k)=>`<div class="topic"><div class="row" style="justify-content:space-between"><div><span class="tag ${t.priority==='edge'?'edge':''}">${t.priority==='edge'?'Edge':'Core'}</span><b>${esc(t.name)}</b></div><button data-prep="${k}">${S.topics[tkey(t.name)]?'Show prep':'Prepare me'}</button></div>
+  <p class="muted small" style="margin:6px 0 0">${esc(t.why)}</p>${t.subtopics?.length?`<p class="small" style="margin:6px 0 0">${t.subtopics.map(esc).join(' · ')}</p>`:''}<div id="prep-${k}"></div></div>`).join('')}</div>
+ <div class="card"><h3>Schedule</h3>${p.blocks.map((b,i)=>`<div class="blk ${i===ci?'now':''}"><div><b>${esc(b.label)}</b><div class="muted small">${i===ci?'Current':''}</div></div><div><b>${esc(b.focus)}</b><ul style="margin:4px 0;padding-left:20px">${b.tasks.map((t,j)=>`<li style="${done[i+'-'+j]?'text-decoration:line-through;color:var(--mute)':''}">${esc(t)}</li>`).join('')}</ul></div></div>`).join('')}</div>`;
+}
+const tkey=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60);
+function showPrep(k){
+ const t=S.profile.plan.topics[k],g=S.topics[tkey(t.name)],box=$('#prep-'+k);if(!g||!box)return;
+ box.innerHTML=`<div class="prep"><p style="margin-top:0">${esc(g.overview)}</p>
+ <b>Key points</b><ul>${(g.key_points||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+ <b>Common mistakes</b><ul>${(g.mistakes||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+ <b>Practice</b>${(g.practice||[]).map(x=>`<details><summary>${esc(x.q)}</summary><p class="small">${esc(x.a)}</p></details>`).join('')}
+ <b>Where to study</b><ul>${(g.resources||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+}
+async function prep(k,btn){
+ const t=S.profile.plan.topics[k],key=tkey(t.name);
+ if(S.topics[key]){showPrep(k);return}
+ if(!sample){btn.textContent='AI unavailable here';return}
+ btn.disabled=true;btn.textContent='Preparing...';
+ try{
+  const g=await ask(`You are a demanding expert tutor. Learner goal: "${S.profile.goal}". Current level: "${S.profile.level||'not stated'}".
+Build a focused prep guide for the topic "${t.name}" (subtopics: ${(t.subtopics||[]).join(', ')}).
+Return ONLY JSON: {"overview":"3-4 sentences on what this topic is and how it is tested or used in practice","key_points":["8-12 concrete things to know, each one sentence"],"mistakes":["4-6 common mistakes"],"practice":[{"q":"a realistic practice or interview question","a":"a model answer in 2-5 sentences"}],"resources":["4-6 study sources; name only well-known official docs, books or courses you are sure exist, else describe the kind of source"]}. Give 5 practice items.`);
+  S.topics[key]=g;await store.put('t-'+key,g);btn.textContent='Show prep';showPrep(k);
+ }catch(e){btn.textContent=e.code==='not_granted'?'Reload page to allow Claude':'Try again';console.warn(e)}btn.disabled=false;
+}
+
+async function ask(prompt,opts={}){
+ const r=await sample(prompt,{modelTier:'complex',cache:false,...opts});
+ const m=r.text.match(/\{[\s\S]*\}/);if(!m)throw new Error('no json');return JSON.parse(m[0]);
+}
+async function buildPlan(e){
+ e.preventDefault();
+ const goal=$('#g-goal').value.trim(),level=$('#g-level').value.trim(),dl=document.querySelector('input[name=dl]:checked').value;
+ const days=dl==='yes'?parseInt($('#g-days').value):0,hours=parseFloat($('#g-hours').value)||2;
+ const mine=$('#g-topics').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(dl==='yes'&&!(days>0)){$('#g-msg').textContent='Tell me how many days you have left.';$('#g-days').focus();return}
+ if(!sample){$('#g-msg').textContent='AI planning is not available in this view. Open the page on claude.ai.';return}
+ const span=days||84,unit=span<=45?'day':'week',n=unit==='day'?span:Math.min(52,Math.ceil(span/7));
+ $('#g-go').disabled=true;$('#g-msg').textContent='Building your roadmap, about a minute...';
+ try{
+  const plan=await ask(`You are a blunt, expert career and study coach. Build a plan for this learner.
+Goal: "${goal}"
+Current level: "${level||'not stated'}"
+Time: ${days?days+' days left (a hard deadline)':'no deadline; plan 12 weeks'}, ${hours} hours per day.
+Topics the learner insists on covering: ${mine.length?mine.join('; '):'none given'}. Include every one of them as a topic and schedule it.
+Be honest: if the timeline is unrealistic for the goal, say so and cut to what matters most rather than cramming everything.
+Return ONLY JSON:
+{"title":"short plan title","reality":"3-5 honest sentences: is this realistic, what to drop or prioritize, what most people in this field get wrong",
+"edge":["5-7 specific things that make someone stand out from peers chasing the same goal: portfolio pieces, skills most skip, habits"],
+"topics":[{"name":"","why":"one sentence on why it matters for this goal","priority":"core or edge","subtopics":["3-6 items"]}],
+"blocks":[{"label":"${unit==='day'?'Day 1':'Week 1'}","focus":"short focus title","minutes":${Math.round(hours*60)*(unit==='week'?6:1)},"tasks":["3-6 concrete, checkable tasks"]}]}
+Make exactly ${n} blocks, one per ${unit}, in order. ${unit==='day'?'Each day\'s tasks must fit in '+hours+' hours.':'Assume 6 study days a week.'} Put revision and a mock test or project milestone in the last blocks. Use 8-14 topics.`);
+  if(!Array.isArray(plan.blocks)||!plan.blocks.length)throw new Error('bad plan');
+  plan.unit=unit;plan.start=today();
+  S.profile={goal,level,days,hours,mine,plan,done:{}};
+  await store.put('profile',S.profile);
+  $('#g-msg').textContent='';renderAll();location.hash='roadmap';
+ }catch(err){$('#g-msg').textContent=err.code==='not_granted'?'Claude access was declined. Reload this page, press Build again and choose Allow.':err.code==='rate_limited'?'Too many requests, wait a minute and try again.':'Could not build the plan. Try again.';console.warn(err)}
+ $('#g-go').disabled=false;
+}
+function fillForm(){const P=S.profile;if(!P)return;$('#g-goal').value=P.goal;$('#g-level').value=P.level||'';$('#g-hours').value=P.hours;$('#g-topics').value=(P.mine||[]).join('\n');
+ if(P.days){document.querySelector('input[name=dl][value=yes]').checked=true;$('#dl-box').hidden=false;$('#g-days').value=P.days}$('#g-go').textContent='Rebuild my roadmap'}
+
+/* ---------- notes ---------- */
+let pending=[];
+const imgSrc=im=>im.url||(im.id?'/_blob/'+im.id:im.data);
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.75))};i.src=r.result};r.readAsDataURL(file)})}
+async function pickImgs(e){
+ for(const f of e.target.files){
+  const prev=URL.createObjectURL(f);
+  if(assets){try{const a=await assets.upload(f);pending.push({id:a.id,url:a.url,prev});continue}catch(err){console.warn(err)}}
+  pending.push({data:await shrink(f),prev});
+ }
+ e.target.value='';$('#n-prev').innerHTML=pending.map(p=>`<img src="${esc(p.prev)}" alt="">`).join('');
+}
+async function saveNote(){
+ const text=$('#n-text').value.trim(),title=$('#n-title').value.trim();
+ if(!text&&!pending.length){$('#n-msg').textContent='Write something or add an image.';return}
+ const n={id:uid(),title:title||'Untitled note',topic:$('#n-topic').value,text,imgs:pending.map(({prev,...x})=>x),created:Date.now(),summary:null};
+ S.notes.push(n);pending=[];$('#n-title').value=$('#n-text').value='';$('#n-prev').innerHTML='';$('#n-msg').textContent='Saved.';
+ renderNotes();await store.put('n-'+n.id,n);
+}
+async function summarize(id,btn){
+ const n=S.notes.find(x=>x.id===id);if(!n||!sample)return;
+ btn.disabled=true;btn.textContent='Summarizing...';
+ try{
+  let images=[];if(imgOK&&n.imgs.length){for(const im of n.imgs.slice(0,4)){try{images.push(await (await fetch(imgSrc(im))).blob())}catch(e){}}}
+  const s=await ask(`Summarize this study note for fast revision. Learner goal: "${S.profile?.goal||'not stated'}". Topic: "${n.topic||'none'}". ${images.length?'Images of the notes are attached; read them too.':''}
+Note title: ${n.title}
+Note text: ${n.text||'(no text)'}
+Return ONLY JSON: {"gist":"one sentence","points":["3-7 must-remember points, short"],"gaps":"one sentence on anything that looks wrong or missing, or empty string"}`,images.length?{images}:{});
+  const c={...n,summary:s};S.notes=S.notes.map(x=>x.id===id?c:x);renderNotes();await store.put('n-'+id,c);
+ }catch(e){btn.disabled=false;btn.textContent=e.code==='not_granted'?'Reload page to allow Claude':'Try again';console.warn(e)}
+}
+async function delNote(id){S.notes=S.notes.filter(x=>x.id!==id);renderNotes();await store.del('n-'+id)}
+function renderNotes(){
+ const opts=(S.profile?.plan?.topics||[]).map(t=>`<option>${esc(t.name)}</option>`).join('');
+ const sel=$('#n-topic'),v=sel.value;sel.innerHTML='<option value="">No topic</option>'+opts;sel.value=v;
+ const q=$('#n-search').value.toLowerCase();
+ const list=S.notes.filter(n=>!q||(n.title+' '+n.text+' '+n.topic).toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
+ $('#notes').innerHTML=list.length?list.map(n=>`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(n.title)}</h3><span class="muted small">${esc(new Date(n.created).toLocaleDateString())}</span></div>
+ ${n.topic?`<span class="tag">${esc(n.topic)}</span>`:''}${n.text?`<p style="white-space:pre-wrap">${esc(n.text)}</p>`:''}
+ ${n.imgs.length?`<div class="nimgs">${n.imgs.map(im=>`<img src="${esc(imgSrc(im))}" alt="Note image">`).join('')}</div>`:''}
+ ${n.summary?`<div class="sum"><b>${esc(n.summary.gist)}</b><ul>${(n.summary.points||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>${n.summary.gaps?`<div class="small"><b>Check:</b> ${esc(n.summary.gaps)}</div>`:''}</div>`:''}
+ <div class="row" style="margin-top:12px">${sample?`<button data-sum="${esc(n.id)}">${n.summary?'Re-summarize':'Summarize'}</button>`:''}<button data-del="${esc(n.id)}">Delete</button></div></div>`).join(''):`<div class="empty">${q?'No notes match.':'No notes yet.'}</div>`;
+ renderSheet();
+}
+function renderSheet(){
+ const s=S.sheet;if(!s)return;
+ $('#sheet').innerHTML=`<div class="muted small">Built ${esc(new Date(s.at).toLocaleString())} from ${s.count} notes</div>${(s.sections||[]).map(x=>`<h3 style="margin-top:14px">${esc(x.heading)}</h3><ul style="margin:0;padding-left:20px">${(x.points||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`).join('')}`;
+}
+async function buildSheet(btn){
+ if(!sample||!S.notes.length){$('#sheet').innerHTML='<div class="muted">Add at least one note first.</div>';return}
+ btn.disabled=true;btn.textContent='Building...';
+ try{
+  const body=S.notes.map(n=>`## ${n.title} [${n.topic||'general'}]\n${n.text}\n${n.summary?'Summary: '+n.summary.gist+' '+(n.summary.points||[]).join(' | '):''}`).join('\n\n').slice(0,60000);
+  const s=await ask(`Turn these study notes into a one-page go-to revision sheet for someone whose goal is "${S.profile?.goal||'not stated'}". Group by topic, keep only what is most important, exam- or interview-relevant, or easy to forget. Short points, no fluff.
+Return ONLY JSON: {"sections":[{"heading":"","points":[""]}]}
+NOTES:
+${body}`);
+  S.sheet={...s,at:Date.now(),count:S.notes.length};renderSheet();await store.put('sheet',S.sheet);
+ }catch(e){console.warn(e)}btn.disabled=false;btn.textContent='Rebuild from all notes';
+}
+
+/* ---------- routing & events ---------- */
+function route(){
+ const v=['today','roadmap','notes','goal'].includes(location.hash.slice(1))?location.hash.slice(1):(S.profile?'today':'goal');
+ document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='v-'+v);
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));
+}
+function renderAll(){renderToday();renderRoad();renderLog();renderNotes();fillForm();tick();route()}
+
+$('#startbtn').onclick=toggle;
+$('#setbtn').onclick=startCd;
+$('#rsbtn').onclick=()=>{$('#rsrow').hidden=true;$('#rsask').hidden=false;$('#rsno').focus()};
+$('#rsno').onclick=()=>{$('#rsrow').hidden=false;$('#rsask').hidden=true};
+$('#rsyes').onclick=async()=>{const d=today();S.meta={date:d,off:Math.floor(live(dayRec(d))),at:Date.now()};$('#rsrow').hidden=false;$('#rsask').hidden=true;tick();renderStats();await store.put('meta',S.meta)};$('#resetbtn').onclick=resetCd;
+$('#addmin').onkeydown=e=>{if(e.key==='Enter')startCd()};
+$('#tasks').onchange=e=>{const t=e.target.dataset.t;if(t)setDone(t,e.target.checked)};
+$('#road').onclick=e=>{const b=e.target.closest('[data-prep]');if(b)prep(+b.dataset.prep,b)};
+$('#gform').onsubmit=buildPlan;
+document.querySelectorAll('input[name=dl]').forEach(r=>r.onchange=()=>{$('#dl-box').hidden=r.value!=='yes'||!r.checked;if(r.value==='yes'&&r.checked)$('#g-days').focus()});
+$('#n-img').onchange=pickImgs;$('#n-save').onclick=saveNote;$('#n-search').oninput=renderNotes;
+$('#sheetbtn').onclick=e=>buildSheet(e.currentTarget);
+$('#notes').onclick=e=>{const s=e.target.closest('[data-sum]'),d=e.target.closest('[data-del]');if(s)summarize(s.dataset.sum,s);if(d)delNote(d.dataset.del)};
+window.addEventListener('hashchange',route);
+setInterval(()=>{tick();if(new Date().getSeconds()===0)renderStats()},1000);
+
+loadLocal();renderAll();
+
+(async()=>{
+ try{const s=await claude.use('sample');if(s){sample=s;try{imgOK=!!(await s.limits()).images}catch(e){}renderNotes()}}catch(e){}
+ try{assets=await claude.use('assets')}catch(e){}
+ try{
+  const db=await claude.use('db'),u=await claude.use('user');
+  if(db&&u){
+   const id=await u.id();const c=db.collection('data/users/'+id);
+   const timer=setTimeout(()=>console.warn('db slow'),10000);
+   const snap=await c.get();clearTimeout(timer);col=c;
+   if(snap.docs.length){S.days={};S.notes=[];S.topics={};S.profile=null;S.sheet=null;S.meta=null;
+    for(const d of snap.docs)absorb(d.id,d.data())}
+   renderAll();
+  }
+ }catch(e){console.warn('db',e)}
+})();
+}
+</script>
+</body>
+</html>
